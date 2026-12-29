@@ -3,26 +3,25 @@
 Minimal Flutter personal voice assistant with Bangla speech input and spoken replies.
 
 ## Security architecture
-The Android app no longer sends an OpenAI API key directly. It sends chat messages to a Cloudflare Worker. The Worker keeps the OpenAI API key in a server-side secret and requires a separate MONU access token.
+The Android app sends chat messages to a Cloudflare Worker. The Worker calls the Gemini API using a server-side secret and requires a separate MONU access token.
 
-## Deploy the backend (one-time setup)
-1. Create/sign in to a Cloudflare account and open Workers & Pages.
-2. Create a Worker named `monu-ai-api`, then paste the contents of `backend/src/index.js` into its editor and deploy.
-3. In the Worker **Settings → Variables and Secrets**, add two **Secrets**:
-   - `OPENAI_API_KEY`: your new OpenAI API key (paste only into Cloudflare, never into GitHub or ChatGPT).
-   - `MONU_ACCESS_TOKEN`: create a long random value (at least 32 characters). Keep it private.
-4. Deploy the Worker again if Cloudflare asks. Your endpoint will be `https://monu-ai-api.<your-subdomain>.workers.dev`.
+## Deploy the backend
+1. Create/sign in to Cloudflare and open Workers & Pages.
+2. Deploy the Worker named `monu-ai-api` from `backend/src/index.js`.
+3. In Worker Settings → Variables and Secrets, add these Secrets:
+   - `GEMINI_API_KEY`: your Gemini API key (keep it only in Cloudflare).
+   - `MONU_ACCESS_TOKEN`: the same private access token configured in the app.
+4. Redeploy the Worker after changing secrets.
+5. The app backend endpoint is `https://monu-ai-api.rjr98222.workers.dev/chat`.
 
 ## Configure the app
 Open MONU AI → Settings:
-- Backend URL: paste the Worker URL.
-- MONU access token: paste the same value saved as the `MONU_ACCESS_TOKEN` Worker secret.
-- Never paste the OpenAI API key into the app.
-
-The app stores the Worker URL and access token on the device. A determined person can extract a token from an APK/device, so this token is a basic access gate, not a complete user-account system. Rotate it if exposed and configure Cloudflare rate limiting before public distribution.
+- Backend URL: `https://monu-ai-api.rjr98222.workers.dev/chat`
+- MONU access token: the value saved as the `MONU_ACCESS_TOKEN` Worker secret.
+- Never paste the Gemini API key into the app.
 
 ## Build APK
-GitHub Actions builds the release APK on every push to `main`. Open the repository's Actions tab, select **Build MONU AI APK**, and download the `monu-ai-release-apk` artifact after a successful run.
+GitHub Actions builds the release APK on every push to `main`. Open the repository Actions tab and download the `monu-ai-release-apk` artifact after a successful run.
 
 ## Requirements
-An OpenAI API account with API billing enabled and an internet connection are required. ChatGPT subscription does not include API usage.
+A valid Gemini API key, an active Cloudflare Worker deployment, and an internet connection are required. Gemini API free-tier quotas and availability may vary.
