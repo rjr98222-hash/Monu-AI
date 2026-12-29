@@ -1,22 +1,28 @@
 # MONU AI
 
-A minimal Flutter personal voice assistant.
+Minimal Flutter personal voice assistant with Bangla speech input and spoken replies.
 
-## MVP features
-- Bangla speech input using device speech recognition
-- AI chat through the OpenAI API
-- Text-to-speech responses
-- Minimal chat interface
-- API key stored in local app preferences
+## Security architecture
+The Android app no longer sends an OpenAI API key directly. It sends chat messages to a Cloudflare Worker. The Worker keeps the OpenAI API key in a server-side secret and requires a separate MONU access token.
 
-## First use
-1. Install the Android APK.
-2. Open MONU AI and tap Settings.
-3. Add an OpenAI API key.
-4. Allow microphone permission and speak.
+## Deploy the backend (one-time setup)
+1. Create/sign in to a Cloudflare account and open Workers & Pages.
+2. Create a Worker named `monu-ai-api`, then paste the contents of `backend/src/index.js` into its editor and deploy.
+3. In the Worker **Settings → Variables and Secrets**, add two **Secrets**:
+   - `OPENAI_API_KEY`: your new OpenAI API key (paste only into Cloudflare, never into GitHub or ChatGPT).
+   - `MONU_ACCESS_TOKEN`: create a long random value (at least 32 characters). Keep it private.
+4. Deploy the Worker again if Cloudflare asks. Your endpoint will be `https://monu-ai-api.<your-subdomain>.workers.dev`.
+
+## Configure the app
+Open MONU AI → Settings:
+- Backend URL: paste the Worker URL.
+- MONU access token: paste the same value saved as the `MONU_ACCESS_TOKEN` Worker secret.
+- Never paste the OpenAI API key into the app.
+
+The app stores the Worker URL and access token on the device. A determined person can extract a token from an APK/device, so this token is a basic access gate, not a complete user-account system. Rotate it if exposed and configure Cloudflare rate limiting before public distribution.
 
 ## Build APK
-GitHub Actions builds the APK on every push to main. You can also run **Actions → Build MONU AI APK → Run workflow** and download the artifact after the workflow completes.
+GitHub Actions builds the release APK on every push to `main`. Open the repository's Actions tab, select **Build MONU AI APK**, and download the `monu-ai-release-apk` artifact after a successful run.
 
-## Note
-An OpenAI API key and internet connection are required for AI answers. API usage may incur charges. This first version stores the key locally on the device and does not use a separate secure backend.
+## Requirements
+An OpenAI API account with API billing enabled and an internet connection are required. ChatGPT subscription does not include API usage.
