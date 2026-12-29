@@ -36,7 +36,19 @@ export default {
         body: JSON.stringify({ model: "gpt-4o-mini", messages, temperature: 0.7, max_tokens: 700 })
       });
       const data = await upstream.json();
-      if (!upstream.ok) return json({ error: "AI service request failed" }, 502);
+      if (!upstream.ok) {
+        const apiError = data?.error || {};
+        const safeMessage = typeof apiError.message === "string"
+          ? apiError.message.slice(0, 240)
+          : "The AI provider rejected the request.";
+        return json({
+          error: "OpenAI API error",
+          upstream_status: upstream.status,
+          error_type: apiError.type || "unknown",
+          error_code: apiError.code || null,
+          message: safeMessage
+        }, 502);
+      }
       const answer = data?.choices?.[0]?.message?.content?.trim();
       if (!answer) return json({ error: "AI returned an empty response" }, 502);
       return json({ answer }, 200);
