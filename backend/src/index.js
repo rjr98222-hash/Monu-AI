@@ -77,7 +77,7 @@ export default {
     );
     if (messages.length !== body.messages.length) return json({ error: "Invalid message format" }, 400);
 
-    const systemText = messages.filter(m => m.role === "system").map(m => m.content).join("\\n\\n");
+    const systemText = messages.filter(m => m.role === "system").map(m => m.content).join("\\n\\n") + "\\n\\nGive accurate, useful, well-structured answers. Understand the full question. Explain complex topics step by step with examples when useful. Reply naturally in the user’s language, especially Bangla for Bangla queries. Never invent facts, dates, statistics, prices, citations, or capabilities; clearly say when uncertain. Use Google Search for current or changing information and include source links when available.";
     const turns = messages.filter(m => m.role !== "system");
     if (!turns.length || turns[0].role !== "user") return json({ error: "Invalid messages: conversation must start with a user message" }, 400);
     const contents = [];
@@ -95,7 +95,8 @@ export default {
         body: JSON.stringify({
           ...(systemText ? { systemInstruction: { parts: [{ text: systemText }] } } : {}),
           contents,
-          generationConfig: { temperature: 0.7, maxOutputTokens: 700 }
+          tools: [{ googleSearch: {} }],
+          generationConfig: { temperature: 0.5, maxOutputTokens: 1800 }
         })
       });
       const data = await upstream.json();
@@ -106,7 +107,20 @@ export default {
       }
       const answer = data?.candidates?.[0]?.content?.parts?.map(part => typeof part.text === "string" ? part.text : "").join("").trim();
       if (!answer) return json({ error: "AI returned an empty response" }, 502);
-      return json({ answer }, 200);
+      const chunks = data?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+      const sources = [];
+      const seen = new Set();
+      for (const chunk of chunks) {
+        const web = chunk?.web;
+        if (web?.uri && web?.title && !seen.has(web.uri)) {
+          seen.add(web.uri);
+          sources.push({ title: web.title, url: web.uri });
+        }
+      }
+      const answerWithSources = sources.length
+        ? answer + "\n\nSources:\n" + sources.slice(0, 5).map((s, i) => (i + 1) + ". " + s.title + " — " + s.url).join("\n")
+        : answer;
+      return json({ answer: answerWithSources, sources }, 200);
     } catch {
       return json({ error: "AI service unavailable" }, 502);
     }
