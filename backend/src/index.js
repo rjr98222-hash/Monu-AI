@@ -13,7 +13,7 @@ export default {
     if (!env.MONU_ACCESS_TOKEN || supplied !== `Bearer ${env.MONU_ACCESS_TOKEN}`) {
       return json({ error: "Unauthorized" }, 401);
     }
-    if (!env.OPENAI_API_KEY) return json({ error: "Server is not configured" }, 503);
+    if (!env.GEMINI_API_KEY) return json({ error: "Server is not configured: GEMINI_API_KEY is missing" }, 503);
 
     let body;
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
@@ -26,30 +26,42 @@ export default {
     );
     if (messages.length !== body.messages.length) return json({ error: "Invalid message format" }, 400);
 
+    const systemText = messages.filter(m => m.role === "system").map(m => m.content).join("\n\n");
+    const contents = messages.filter(m => m.role !== "system").map(m => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.content }]
+    }));
+    if (!contents.length) return json({ error: "A user message is required" }, 400);
+
     try {
-      const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
+      const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${env.OPENAI_API_KEY}`,
+          "x-goog-api-key": env.GEMINI_API_KEY,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ model: "gpt-4o-mini", messages, temperature: 0.7, max_tokens: 700 })
+        body: JSON.stringify({
+          ...(systemText ? { systemInstruction: { parts: [{ text: systemText }] } } : {}),
+          contents,
+          generationConfig: { temperature: 0.7, maxOutputTokens: 700 }
+        })
       });
       const data = await upstream.json();
       if (!upstream.ok) {
         const apiError = data?.error || {};
         const safeMessage = typeof apiError.message === "string"
           ? apiError.message.slice(0, 240)
-          : "The AI provider rejected the request.";
+          : "The Gemini API rejected the request.";
         return json({
-          error: "OpenAI API error",
+          error: "Gemini API error",
           upstream_status: upstream.status,
-          error_type: apiError.type || "unknown",
-          error_code: apiError.code || null,
+          error_code: apiError.status || apiError.code || null,
           message: safeMessage
         }, 502);
       }
-      const answer = data?.choices?.[0]?.message?.content?.trim();
+      const answer = data?.candidates?.[0]?.content?.parts
+        ?.map(part => typeof part.text === "string" ? part.text : "")
+        .join("").trim();
       if (!answer) return json({ error: "AI returned an empty response" }, 502);
       return json({ answer }, 200);
     } catch {
