@@ -114,7 +114,15 @@ class _AssistantHomeState extends State<AssistantHome> {
         headers: {'Authorization': 'Bearer $_accessToken', 'Content-Type': 'application/json'},
         body: jsonEncode({'messages': messages})).timeout(const Duration(seconds:45));
       final data = jsonDecode(utf8.decode(response.bodyBytes));
-      if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(data['error'] ?? 'Backend request failed');
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final parts = [
+          data['error'],
+          data['upstream_status'],
+          data['error_code'],
+          data['message']
+        ].where((v) => v != null && v.toString().trim().isNotEmpty);
+        throw Exception(parts.join(' | '));
+      }
       final answer = data['answer'].toString().trim();
       if (answer.isEmpty) throw Exception('Empty answer');
       setState(() { _chat.add(ChatLine(answer,false)); _busy = false; _status = 'Ready'; });
