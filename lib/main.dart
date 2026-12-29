@@ -119,9 +119,13 @@ class _AssistantHomeState extends State<AssistantHome> {
       if (answer.isEmpty) throw Exception('Empty answer');
       setState(() { _chat.add(ChatLine(answer,false)); _busy = false; _status = 'Ready'; });
       await _tts.speak(answer);
-    } catch (_) {
-      const answer = 'দুঃখিত, সংযোগে সমস্যা হয়েছে। Backend URL, access token এবং ইন্টারনেট সংযোগ পরীক্ষা করুন।';
-      setState(() { _chat.add(const ChatLine(answer,false)); _busy = false; _status = 'Connection error'; });
+    } catch (e) {
+      final detail = e.toString();
+      final safeDetail = detail.length > 180 ? detail.substring(0, 180) : detail;
+      final answer = 'দুঃখিত, সংযোগে সমস্যা হয়েছে। বিস্তারিত: $safeDetail';
+      if (mounted) {
+        setState(() { _chat.add(ChatLine(answer,false)); _busy = false; _status = 'Connection error'; });
+      }
     }
   }
 
